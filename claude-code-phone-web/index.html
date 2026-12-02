@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#d97757" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Claude Code Mobile — Standalone Phone App</title>
+  <style>
+    :root {
+      --bg: #0f0f12; --surface: #17171c; --surface-2: #212128; --border: #2c2c36;
+      --text: #ececf1; --muted: #9898a6; --accent: #d97757; --green: #38c172;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, "Noto Sans Malayalam", sans-serif; font-size: 14px;
+    }
+    .shell { height: 100vh; display: flex; flex-direction: column; }
+    header {
+      padding: 10px 14px; background: var(--surface); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+    .mark { color: var(--accent); font-size: 20px; }
+    .pill { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(217,119,87,0.16); color: #f0a489; }
+    main { flex: 1; overflow-y: auto; padding: 12px; display: none; flex-direction: column; gap: 12px; }
+    main.active { display: flex; }
+    .bottom-nav {
+      display: flex; background: var(--surface); border-top: 1px solid var(--border);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .nav-btn {
+      flex: 1; border: none; background: transparent; color: var(--muted);
+      padding: 10px 4px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .nav-btn.active { color: var(--accent); border-top: 2px solid var(--accent); }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .notice {
+      background: rgba(217,119,87,0.12); border: 1px solid rgba(217,119,87,0.35);
+      border-radius: 10px; padding: 10px; font-size: 12.5px; line-height: 1.45;
+    }
+    input, select, textarea {
+      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 10px; font-size: 13.5px; font-family: inherit;
+    }
+    .btn {
+      border: 1px solid transparent; border-radius: 8px; padding: 9px 12px; font-weight: 600;
+      font-size: 13px; cursor: pointer; background: var(--surface-2); color: var(--text);
+    }
+    .btn-primary { background: var(--accent); color: #111; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chat-box { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 220px; }
+    .msg { padding: 10px 12px; border-radius: 10px; white-space: pre-wrap; font-size: 13.5px; }
+    .msg-u { align-self: flex-end; background: var(--surface-2); border: 1px solid var(--border); max-width: 88%; }
+    .msg-a { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent); }
+    pre {
+      background: #0b0b0e; border: 1px solid var(--border); border-radius: 8px; padding: 9px;
+      overflow-x: auto; font-family: monospace; font-size: 12px; margin: 4px 0;
+    }
+    canvas { width: 100%; background: #000; border-radius: 10px; aspect-ratio: 16 / 9; object-fit: contain; }
+    .tv-box {
+      aspect-ratio: 16 / 9; border-radius: 12px; padding: 14px; display: flex;
+      flex-direction: column; justify-content: space-between;
+      background: radial-gradient(circle at top right, #3c1e16, #111116 70%);
+      border: 2px solid var(--border);
+    }
+    .tv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .tv-tile { background: rgba(255,255,255,0.08); border-radius: 10px; padding: 10px 6px; text-align: center; font-size: 12px; }
+    .muted { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand"><span class="mark">✻</span><span>Claude Code Mobile</span></div>
+    <span class="pill">Phone Standalone</span>
+  </header>
+
+  <!-- TAB 1: AI & CODE -->
+  <main id="t-chat" class="active">
+    <div class="notice">
+      <strong>Phone Mode:</strong> Video Editor &amp; Smart TV Designer work 100% offline on your phone.
+      For AI replies, connect your own API Key below (Gemini / OpenAI / OpenRouter) or use the built-in TV/Wi-Fi helper commands.
+    </div>
+
+    <details class="card">
+      <summary style="cursor:pointer;font-weight:600;">⚙ AI API Settings (Optional)</summary>
+      <select id="mProvider" style="margin-top:8px;">
+        <option value="offline">Built-in Helper (No API Key)</option>
+        <option value="gemini">Google Gemini API (BYOK)</option>
+        <option value="openai">OpenAI / OpenRouter / Groq (BYOK)</option>
+      </select>
+      <input id="mBaseUrl" type="text" value="https://api.openai.com/v1" placeholder="Base URL (OpenAI-compat)" />
+      <input id="mModel" type="text" value="gemini-2.5-flash" placeholder="Model name" />
+      <input id="mKey" type="password" placeholder="Paste your API Key (stored only on this phone)" />
+      <button id="mSaveBtn" class="btn btn-primary" type="button">Save AI Settings</button>
+    </details>
+
+    <div id="mChat" class="chat-box">
+      <div class="msg msg-a">✻ സ്വാഗതം! ഫോണിൽ തന്നെ Video Edit ചെയ്യാം, Smart TV ഡിസൈൻ ചെയ്യാം, അല്ലെങ്കിൽ AI Settings-ൽ API Key നൽകി ചാറ്റ് ചെയ്യാം.</div>
+    </div>
+
+    <div class="card">
+      <textarea id="mPrompt" rows="2" placeholder="Ask anything or type /tv-cleanup or /wifi..."></textarea>
+      <div class="btn-row">
+        <button id="mSendBtn" class="btn btn-primary" style="flex:1;" type="button">Send</button>
+        <button id="mClearBtn" class="btn" type="button">Clear</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- TAB 2: VIDEO STUDIO -->
+  <main id="t-video">
+    <div class="card">
+      <strong>Private Phone Video Editor</strong>
+      <input id="pvFile" type="file" accept="video/*" />
+      <video id="pvVid" style="display:none;" playsinline></video>
+      <canvas id="pvCanvas" width="720" height="405"></canvas>
+      <div class="btn-row">
+        <button id="pvPlay" class="btn" disabled>Play / Pause</button>
+        <button id="pvExport" class="btn btn-primary" disabled>Export WebM</button>
+      </div>
+      <div id="pvStatus" class="muted">Select a video from your phone gallery.</div>
+    </div>
+    <div class="card">
+      <label class="muted">Trim Start (<span id="pvSVal">0</span>s)</label>
+      <input id="pvStart" type="range" min="0" max="10" step="0.1" value="0" disabled />
+      <label class="muted">Trim End (<span id="pvEVal">0</span>s)</label>
+      <input id="pvEnd" type="range" min="0" max="10" step="0.1" value="10" disabled />
+      <label class="muted">Brightness (<span id="pvBVal">100</span>%)</label>
+      <input id="pvBright" type="range" min="50" max="170" step="5" value="100" />
+      <label class="muted">Text Watermark</label>
+      <input id="pvText" type="text" placeholder="Optional text overlay" />
+    </div>
+  </main>
+
+  <!-- TAB 3: TV DESIGNER -->
+  <main id="t-tv">
+    <div class="card">
+      <strong>Smart TV Home Designer</strong>
+      <input id="ptTitle" type="text" value="My Living Room TV" />
+      <input id="ptAccent" type="color" value="#d97757" />
+      <div id="ptPreview" class="tv-box">
+        <div style="display:flex;justify-content:space-between;font-weight:700;">
+          <span id="ptTitleOut">My Living Room TV</span>
+          <span id="ptClk">12:00</span>
+        </div>
+        <div class="tv-grid">
+          <div class="tv-tile">▶<br/>YouTube</div>
+          <div class="tv-tile">🎬<br/>Netflix</div>
+          <div class="tv-tile">📺<br/>Prime</div>
+        </div>
+      </div>
+      <button id="ptExport" class="btn btn-primary" type="button">Download my-smart-tv.html</button>
+    </div>
+  </main>
+
+  <!-- TAB 4: WI-FI & TERMUX TV ADB -->
+  <main id="t-tools">
+    <div class="card">
+      <strong>Router Admin &amp; Wi-Fi Helper</strong>
+      <input id="pwRouterIp" type="text" value="192.168.1.1" placeholder="Router IP (e.g. 192.168.1.1)" />
+      <div class="btn-row">
+        <button id="pwOpenRouter" class="btn btn-primary" type="button">Open Router Page</button>
+        <button id="pwNetCheck" class="btn" type="button">Check Browser Latency</button>
+      </div>
+      <div id="pwOut" class="muted"></div>
+    </div>
+    <div class="card">
+      <strong>Android TV Cleanup via Termux (No PC Needed)</strong>
+      <div class="muted">A phone browser alone cannot open ADB port 5555. Install free <b>Termux</b> (F-Droid) on Android and run:</div>
+      <pre>pkg update && pkg install -y git python android-tools
+git clone https://github.com/Gathin23/cleanyourtv
+cd cleanyourtv
+adb connect &lt;TV_IP&gt;:5555
+adb shell pm list packages &gt; backup_packages.txt</pre>
+    </div>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-t="chat">AI &amp; Chat</button>
+    <button class="nav-btn" data-t="video">Video</button>
+    <button class="nav-btn" data-t="tv">TV UI</button>
+    <button class="nav-btn" data-t="tools">Wi-Fi / ADB</button>
+  </nav>
+</div>
+
+<script>
+(() => {
+  document.querySelectorAll(".nav-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll(".nav-btn").forEach((x) => x.classList.remove("active"));
+      document.querySelectorAll("main").forEach((m) => m.classList.remove("active"));
+      b.classList.add("active");
+      document.getElementById("t-" + b.dataset.t).classList.add("active");
+    });
+  });
+
+  // AI settings
+  const cfg = JSON.parse(localStorage.getItem("ccm_cfg") || '{"provider":"offline","baseUrl":"https://api.openai.com/v1","model":"gemini-2.5-flash","key":""}');
+  document.getElementById("mProvider").value = cfg.provider;
+  document.getElementById("mBaseUrl").value = cfg.baseUrl;
+  document.getElementById("mModel").value = cfg.model;
+  document.getElementById("mKey").value = cfg.key;
+  document.getElementById("mSaveBtn").onclick = () => {
+    cfg.provider = document.getElementById("mProvider").value;
+    cfg.baseUrl = document.getElementById("mBaseUrl").value.trim();
+    cfg.model = document.getElementById("mModel").value.trim();
+    cfg.key = document.getElementById("mKey").value.trim();
+    localStorage.setItem("ccm_cfg", JSON.stringify(cfg));
+    addMsg("a", "Settings saved on your phone.");
+  };
+
+  const chat = document.getElementById("mChat");
+  function addMsg(role, text) {
+    const d = document.createElement("div");
+    d.className = "msg " + (role === "u" ? "msg-u" : "msg-a");
+    d.textContent = text;
+    chat.appendChild(d);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  document.getElementById("mClearBtn").onclick = () => { chat.innerHTML = ""; };
+  document.getElementById("mSendBtn").onclick = async () => {
+    const inp = document.getElementById("mPrompt");
+    const q = inp.value.trim();
+    if (!q) return;
+    inp.value = "";
+    addMsg("u", q);
+
+    if (q.toLowerCase().includes("/tv-cleanup") || q.toLowerCase().includes("cleanyourtv")) {
+      addMsg("a", "ഫോണിൽ നിന്ന് നേരിട്ട് Android TV ക്ലീൻ ചെയ്യാൻ 'Wi-Fi / ADB' ടാബിലെ Termux കമാൻഡുകൾ ഉപയോഗിക്കുക, അല്ലെങ്കിൽ AI Settings-ൽ API Key നൽകുക.");
+      return;
+    }
+    if (cfg.provider === "offline") {
+      addMsg("a", "ഇപ്പോൾ Offline Helper മോഡിലാണ്. AI ഉത്തരങ്ങൾക്ക് മുകളിലെ AI Settings-ൽ Gemini / OpenAI API Key നൽകുക. Video, TV UI ടാബുകൾ ഓഫ്‌ലൈനിൽ പ്രവർത്തിക്കും.");
+      return;
+    }
+    try {
+      if (cfg.provider === "gemini") {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${cfg.model}:generateContent?key=${encodeURIComponent(cfg.key)}`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: q }] }] })
+        });
+        const j = await r.json();
+        addMsg("a", j.candidates?.[0]?.content?.parts?.[0]?.text || JSON.stringify(j));
+      } else {
+        const r = await fetch(`${cfg.baseUrl.replace(/\/$/, "")}/chat/completions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${cfg.key}` },
+          body: JSON.stringify({ model: cfg.model, messages: [{ role: "user", content: q }] })
+        });
+        const j = await r.json();
+        addMsg("a", j.choices?.[0]?.message?.content || JSON.stringify(j));
+      }
+    } catch (e) { addMsg("a", "Error: " + e.message); }
+  };
+
+  // Video Studio
+  const vid = document.getElementById("pvVid"), can = document.getElementById("pvCanvas"), ctx = can.getContext("2d");
+  const sR = document.getElementById("pvStart"), eR = document.getElementById("pvEnd"), bR = document.getElementById("pvBright"), txt = document.getElementById("pvText");
+  let raf = null;
+  function draw() {
+    if (vid.readyState >= 2) {
+      ctx.save(); ctx.clearRect(0, 0, can.width, can.height);
+      ctx.filter = `brightness(${bR.value}%)`;
+      const sc = Math.min(can.width / vid.videoWidth, can.height / vid.videoHeight);
+      ctx.drawImage(vid, (can.width - vid.videoWidth * sc) / 2, (can.height - vid.videoHeight * sc) / 2, vid.videoWidth * sc, vid.videoHeight * sc);
+      ctx.restore();
+      if (txt.value.trim()) {
+        ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(0, can.height - 46, can.width, 36);
+        ctx.fillStyle = "#fff"; ctx.font = "bold 20px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText(txt.value.trim(), can.width / 2, can.height - 21);
+      }
+    }
+    if (!vid.paused && vid.currentTime >= Number(eR.value)) { vid.pause(); vid.currentTime = Number(sR.value); }
+    if (!vid.paused) raf = requestAnimationFrame(draw);
+  }
+  document.getElementById("pvFile").onchange = (ev) => {
+    const f = ev.target.files?.[0]; if (!f) return;
+    vid.src = URL.createObjectURL(f);
+    vid.onloadedmetadata = () => {
+      const d = Math.max(0.5, vid.duration || 10);
+      sR.max = d; eR.max = d; sR.value = 0; eR.value = d;
+      sR.disabled = eR.disabled = false;
+      document.getElementById("pvPlay").disabled = document.getElementById("pvExport").disabled = false;
+      document.getElementById("pvEVal").textContent = d.toFixed(1);
+      vid.currentTime = 0; vid.onseeked = draw;
+      document.getElementById("pvStatus").textContent = "Loaded: " + f.name;
+    };
+  };
+  [sR, eR, bR, txt].forEach((el) => el.addEventListener("input", () => {
+    document.getElementById("pvSVal").textContent = Number(sR.value).toFixed(1);
+    document.getElementById("pvEVal").textContent = Number(eR.value).toFixed(1);
+    document.getElementById("pvBVal").textContent = bR.value;
+    draw();
+  }));
+  document.getElementById("pvPlay").onclick = () => {
+    if (vid.paused) { vid.currentTime = Number(sR.value); vid.play(); draw(); } else { vid.pause(); cancelAnimationFrame(raf); }
+  };
+  document.getElementById("pvExport").onclick = async () => {
+    if (typeof MediaRecorder === "undefined") { document.getElementById("pvStatus").textContent = "MediaRecorder not supported here."; return; }
+    document.getElementById("pvStatus").textContent = "Exporting...";
+    vid.pause(); vid.currentTime = Number(sR.value); await new Promise((r) => vid.onseeked = r);
+    const rec = new MediaRecorder(can.captureStream(30), { mimeType: "video/webm" });
+    const chunks = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.onstop = () => {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(chunks, { type: "video/webm" }));
+      a.download = "phone-edited.webm"; a.click();
+      document.getElementById("pvStatus").textContent = "Downloaded phone-edited.webm";
+    };
+    rec.start(); vid.play(); draw();
+    const t = setInterval(() => { if (vid.paused || vid.currentTime >= Number(eR.value)) { clearInterval(t); vid.pause(); rec.stop(); } }, 100);
+  };
+
+  // TV Designer
+  document.getElementById("ptTitle").oninput = (e) => document.getElementById("ptTitleOut").textContent = e.target.value;
+  document.getElementById("ptAccent").oninput = (e) => document.getElementById("ptPreview").style.borderColor = e.target.value;
+  document.getElementById("ptExport").onclick = () => {
+    const t = document.getElementById("ptTitle").value;
+    const html = `<!DOCTYPE html><html><body style="background:#111;color:#fff;font-family:sans-serif;padding:40px"><h1>${t}</h1><p>Exported from Claude Code Mobile</p></body></html>`;
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([html], { type: "text/html" })); a.download = "my-smart-tv.html"; a.click();
+  };
+
+  // Router & Ping check
+  document.getElementById("pwOpenRouter").onclick = () => {
+    const ip = document.getElementById("pwRouterIp").value.trim();
+    if (/^[a-zA-Z0-9.\-:]+$/.test(ip)) window.open("http://" + ip, "_blank", "noopener");
+  };
+  document.getElementById("pwNetCheck").onclick = async () => {
+    const t0 = performance.now();
+    try {
+      await fetch("https://1.1.1.1/cdn-cgi/trace", { mode: "no-cors", cache: "no-store" });
+      document.getElementById("pwOut").textContent = `HTTPS reachability check: ${Math.round(performance.now() - t0)} ms`;
+    } catch { document.getElementById("pwOut").textContent = "Offline or blocked."; }
+  };
+})();
+</script>
+</body>
+</html>
